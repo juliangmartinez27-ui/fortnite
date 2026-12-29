@@ -28,10 +28,11 @@ h1{font-size:20px;margin:0;font-style:italic}
 nav{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:8px}
 button{font:inherit;min-width:48px;height:48px;border:2px solid var(--ink);border-radius:10px;background:var(--btn);color:var(--ink)}
 </style></head><body>
-<header><h1>Palmetto Heat</h1><span id="stats"></span><span id="msg"></span></header>
+<header><h1>Palmetto Heat</h1><span id="stats"></span><span id="msg"></span><span id="err" role="alert" style="width:100%;color:#d00"></span></header>
 <div id="v"><canvas id="c"></canvas><div id="b"></div><div id="wh"></div><div id="ch"></div><div id="w"></div><div id="ko">KNOCKED OUT</div><div class="store" id="s"></div><canvas id="m" width="280" height="280"></canvas></div>
 <nav><button data-k="a" aria-label="Left">◀</button><button data-k="w" aria-label="Forward">▲</button><button data-k="s" aria-label="Back">▼</button><button data-k="d" aria-label="Right">▶</button><button data-k="e">Car</button><button data-k=" ">Fire</button><button data-k="r">Rob</button><button data-k="q">Weapons</button><button data-k="t">Switch</button></nav>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>addEventListener('error',e=>{document.getElementById('err').textContent='Error: '+(e.message||'a file did not load')+(e.lineno?' (line '+e.lineno+')':'')},true)</script>
+<script crossorigin="anonymous" src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const c=document.getElementById('c'),x=document.getElementById('m').getContext('2d'),B=320,R=90,N=84,S=B*N;let keys={};
 const rnd=n=>Math.random()*n;
@@ -75,7 +76,7 @@ function enterStore(o){room=o;door={x:me.x,y:me.y,a:me.a};Object.assign(me,{x:-2
 function leave(){used=room;Object.assign(me,door,{v:0});room=null;robbing=false;rob=0;doorCool=2;menu(null)}
 function menu(o){const el=document.getElementById('s');el.innerHTML='';if(!o)return;
  const btn=(label,fn)=>{const b=document.createElement('button');b.textContent=label;b.onclick=fn;el.appendChild(b)};
- btn('Rob the register',()=>{if(!gun)say='You need a gun to rob a store.';else if(o.wait>0)say='The register is empty. Come back later.';else robbing=true});
+ if(o.n!=='YOUR HOME')btn(o.n==='BANK'?'Rob the bank':'Rob the register',()=>{if(!gun)say='You need a gun to rob a store.';else if(o.wait>0)say=o.n==='BANK'?'The vault is locked down. Try again in '+Math.ceil(o.wait/60)+' min.':'The register is empty. Come back later.';else robbing=true});
  btn('Leave',leave);
  const item=(label,cost,fn)=>{const b=document.createElement('button');b.textContent=label+' $'+cost;
   b.onclick=()=>{if(cash<cost){say='Not enough cash. Do deliveries.';return}cash-=cost;fn()};el.appendChild(b)};
@@ -89,10 +90,20 @@ function menu(o){const el=document.getElementById('s');el.innerHTML='';if(!o)ret
  if(o.n==='JEWELRY')gift('Ring for your partner',900,'It is beautiful. I love it!');
  if(o.n==='SURF SHOP')gift('Matching surfboards',350,'Beach day, you and me!');
  if(o.n==='ELECTRONICS')gift('Couple headphones',200,'Now we share playlists.');
+ if(o.n==='AUTO DEALER')for(const n in cars)item(n,cars[n][0],()=>{mycar=n;deliver(o)});
+ if(o.n==='YOUR HOME'){btn('Sleep',()=>{if(heat>=3){say='Too many police around to sleep.';return}heat=0;cops=[];hp=100;say='You both slept well. Health restored.';say2(buddy,'Home sweet home.')});
+  btn('Change outfit',()=>{outfit=pick(['#ffb703','#2a9d8f','#6a4c93','#222222','#e0245e','#1d6fa5'])});
+  btn('Bring my car',()=>{if(mycar)deliver(o);else say='Buy a car at the Auto Dealer first.'})}
  if(o.n==='GARAGE')item('Repair and lose police',300,()=>{dmg=0;heat=0;say='Good as new.'})}
 
 const shops=Array.from({length:300},()=>({x:Math.floor(rnd(N))*B+R+11,y:Math.floor(rnd(N))*B+R+150,wait:0}));
 for(const [dx,dy] of[[40,0],[0,40],[40,40],[64,20],[20,64],[64,64]])stores.push(...stores.slice(0,8).map(o=>({...o,x:o.x+dx*B,y:o.y+dy*B})));
+stores.push({n:'BANK',c:'#1b5e20',x:3*B+R+11,y:3*B+R+60,wait:0});
+const home={n:'YOUR HOME',c:'#5d4037',x:B+R+11,y:4*B+R+60,wait:1e9};
+stores.push(home,{n:'AUTO DEALER',c:'#263238',x:3*B+R+11,y:4*B+R+60,wait:0});
+const cars={'Sunray Coupe':[3000,'#ffcc00',46,22,440],'Bulkhead Truck':[5000,'#00695c',64,30,400],'Marlin GT':[8000,'#d500f9',48,23,520],'Comet X':[20000,'#00e5ff',50,23,650]};
+let mycar=null;
+const deliver=o=>{const[,col,w,h,max]=cars[mycar];parked={x:o.x-46,y:o.y+50,a:-Math.PI/2,w,h,col,max,dmg:0};say='Your '+mycar+' is parked on the road outside.'};
 shops.forEach(o=>Object.assign(o,{n:'CORNER SHOP',c:'#7a1fa2'}));
 stores.push(...stores.map(o=>({...o,x:o.x+8*B,y:o.y+8*B})));
 const all=[...stores,...shops];
@@ -150,7 +161,7 @@ const map=document.getElementById('m');map.onclick=()=>{const big=map.style.widt
 c.onpointerdown=()=>keys.f=true;c.onpointerup=c.onpointercancel=c.onpointerleave=()=>keys.f=false;
 let timer=0,calm=0,last=performance.now();
  function step(dt){
- if(dead>0){dead-=dt;if(dead<=0){document.getElementById('ko').style.display='none';room=null;robbing=false;rob=0;menu(null);Object.assign(me,{x:B+R+11,y:B+R+200,v:0,car:false});heat=0;cops=[];carry=false;target=roadPt();bullets=[];cash-=Math.min(200,cash);hp=100;say=hero+' woke up at the clinic. The bill was up to $200.'}return}
+ if(dead>0){dead-=dt;if(dead<=0){document.getElementById('ko').style.display='none';room=null;robbing=false;rob=0;menu(null);used=home;Object.assign(me,{x:home.x,y:home.y,v:0,car:false});heat=0;cops=[];carry=false;target=roadPt();bullets=[];cash-=Math.min(200,cash);hp=100;say=hero+' woke up at home. The medical bill was up to $200.'}return}
  if(wheel)return;
  couple(dt);story(dt);
  {const c=centre();for(let k=0;k<20;k++){const i=Math.floor(rnd(peds.length));if(dist(peds[i],c)>2200)peds[i]=ped()}
@@ -158,7 +169,7 @@ let timer=0,calm=0,last=performance.now();
  if(!me.car&&!room&&hurt<=0){const hit=traffic.find(t=>dist(t,me)<t.w/2+8);if(hit){hp-=35;hurt=1.5;shake=.4;say='A car hit you!'}}
  if(hp<=0){hp=0;dead=3.5;keys={};document.getElementById('ko').style.display='grid';return}
  const turn=(keys.d?1:0)-(keys.a?1:0),gas=(keys.w?1:0)-(keys.s?1:0);
- if(me.car){me.v+=gas*320*dt;me.v*=Math.pow(.45,dt);me.v=Math.max(-120,Math.min(me.max,me.v));me.a+=turn*2.6*dt*Math.max(-1,Math.min(1,me.v/100))}
+ if(me.car){me.v+=gas*Math.max(320,me.max*.95)*dt;me.v*=Math.pow(.45,dt);me.v=Math.max(-120,Math.min(me.max,me.v));me.a+=turn*2.6*dt*Math.max(-1,Math.min(1,me.v/100))}
  else{me.a+=turn*3.5*dt;me.v=gas*110}
  const nx=me.x+Math.cos(me.a)*me.v*dt,ny=me.y+Math.sin(me.a)*me.v*dt;
  if(solid(nx,ny)){if(me.car)crash(Math.abs(me.v),me);me.v*=-.3}else{me.x=nx;me.y=ny}
@@ -213,8 +224,8 @@ let timer=0,calm=0,last=performance.now();
  all.forEach(o=>o.wait-=dt);doorCool-=dt;
  if(room){
   if(keys.r&&gun&&room.wait<=0)robbing=true;
-  if(robbing){rob+=dt;say='Hands up! Emptying the register... '+Math.ceil(3-rob)+'s';
-   if(rob>=3){const n=200+Math.floor(rnd(room.n==='CORNER SHOP'?400:900));cash+=n;room.wait=90;robs++;robbing=false;rob=0;heat=Math.min(5,heat+2);calm=0;say='You grabbed $'+n+'. Leave and get away!'}}
+  if(robbing){rob+=dt;const bank=room.n==='BANK',need=bank?8:3;say=(bank?'Cracking the vault... ':'Hands up! Emptying the register... ')+Math.ceil(need-rob)+'s';
+   if(rob>=need){const n=bank?4000+Math.floor(rnd(4000)):200+Math.floor(rnd(room.n==='CORNER SHOP'?400:900));cash+=n;room.wait=bank?300:90;robs++;robbing=false;rob=0;heat=Math.min(5,heat+(bank?4:2));calm=0;say='You grabbed $'+n+'. Leave and get away!'}}
   if(me.y>225)leave()}
  else{if(used&&dist(used,me)>75)used=null;
   const o=all.find(o=>o!==used&&dist(o,me)<55&&(!me.car||Math.abs(me.v)<60));
@@ -321,15 +332,18 @@ const rooms={},X0=-2000,hues=['#e0245e','#ffd000','#39b7a5','#4a6fd1'];
 for(let n=0;n<9;n++)for(let k=0;k<6;k++)add(scene,(n+k)%2?'#d8bd94':'#c9a57b',33,.4,40,X0-132+n*33,.3,20+20+k*40);
 for(const d of[-90,0,90]){add(scene,'#333333',1,14,1,X0+d,68,90);add(scene,'#fff2a8',6,6,6,X0+d,60,90,ball)}
 add(scene,'#111111',16,2,2,X0+30,29,100);
-for(const n of['GUN STORE','CLOTHES','GARAGE','BURGERS','PHARMACY','JEWELRY','SURF SHOP','ELECTRONICS','CORNER SHOP']){const g=rooms[n]=new THREE.Group();scene.add(g);
+for(const n of['GUN STORE','CLOTHES','GARAGE','BURGERS','PHARMACY','JEWELRY','SURF SHOP','ELECTRONICS','CORNER SHOP','BANK','YOUR HOME','AUTO DEALER']){const g=rooms[n]=new THREE.Group();scene.add(g);
  for(let k=0;k<10;k++){const px=X0-126+k*28,c=hues[k%4];
   if(n==='GUN STORE'){add(g,'#222222',20,4,3,px,42,46);add(g,'#6b4226',5,9,3,px-6,37,46);add(g,'#222222',20,4,3,px,26,46)}
   else if(n==='CLOTHES'){add(g,'#888888',24,1,1,px,42,50);add(g,c,14,20,5,px,30,50)}
   else if(n==='SURF SHOP')add(g,c,8,30,2,px,30,47,ball);
   else if(n==='ELECTRONICS'){add(g,'#111111',23,17,3,px,38,46);add(g,c,19,13,1,px,38,48)}
   else if(n==='JEWELRY'){add(g,'#bfe6ff',20,8,14,px,22,56);add(g,'#ffd000',3,3,3,px,29,56,ball)}
-  else for(let y=18;y<60;y+=14){add(g,'#8a5a32',26,1.5,8,px,y,49);add(g,n==='PHARMACY'?'#ffffff':hues[(k+y)%4],9,8,6,px-5,y+5,49);add(g,c,6,10,6,px+6,y+6,49)}}
+  else if(n!=='YOUR HOME'&&n!=='AUTO DEALER')for(let y=18;y<60;y+=14){add(g,'#8a5a32',26,1.5,8,px,y,49);add(g,n==='PHARMACY'?'#ffffff':hues[(k+y)%4],9,8,6,px-5,y+5,49);add(g,c,6,10,6,px+6,y+6,49)}}
  if(n==='BURGERS')for(const d of[-75,75]){add(g,'#c62828',26,2,26,X0+d,13,170);add(g,'#555555',3,13,3,X0+d,7,170);add(g,'#f6b445',5,4,5,X0+d,17,170,ball)}
+ if(n==='BANK'){add(g,'#9aa4ad',80,62,6,X0,32,48);add(g,'#5d6670',24,24,3,X0,34,53,ball);add(g,'#ffd000',26,3,3,X0,34,57);add(g,'#ffd000',3,26,3,X0,34,57);for(let k=0;k<12;k++)add(g,'#4caf50',16,5,9,X0+(k<6?-110:80)+(k%3)*18,4+Math.floor(k%6/3)*6,170)}
+ if(n==='YOUR HOME'){add(g,'#6d4c41',70,12,45,X0-80,7,160);add(g,'#e0245e',60,5,40,X0-77,15,160);add(g,'#ffffff',14,6,30,X0-108,19,160);add(g,'#2a9d8f',26,14,70,X0+105,8,160);add(g,'#2a9d8f',8,28,70,X0+120,15,160);add(g,'#111111',50,28,3,X0,40,46);add(g,'#64b5f6',44,22,1,X0,40,48)}
+ if(n==='AUTO DEALER')Object.values(cars).forEach(([,col,w,h],k)=>{const v=car(col,w,h);v.position.set(X0+(k<2?-95:95),1,k%2?200:115);v.rotation.y=k<2?-.5:-2.6;g.add(v)});
  if(n==='GARAGE'){for(let k=0;k<4;k++)add(g,'#111111',20,6,20,X0-100,4+k*7,170);add(g,'#d00000',60,12,30,X0+90,20,170);add(g,'#bfe6ff',28,10,26,X0+85,31,170);add(g,'#555555',50,14,8,X0+90,7,170)}
  if(n==='PHARMACY'){add(g,'#00a86b',26,8,2,X0,58,54);add(g,'#00a86b',8,24,2,X0,58,54)}}
 const clerk=person('#ffffff');clerk.position.set(-2000,0,70);clerk.rotation.y=-Math.PI/2;scene.add(clerk);
@@ -370,7 +384,7 @@ function effects(now,dt){
  const pulse=35+Math.sin(now/200)*5;ring.scale.set(pulse,pulse,pulse);ring.rotation.z=now/500;
  arrow.position.y=52+Math.sin(now/180)*4}
 const eye=new THREE.Vector3(),v3=new THREE.Vector3();let facing=me.a,W=0,H=0;
-function draw(now){
+function draw(now){requestAnimationFrame(draw);
  const dt=Math.min(.05,(now-last)/1000);step(dt);last=now;
  if(c.clientWidth!==W||c.clientHeight!==H){W=c.clientWidth;H=c.clientHeight;gl.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix()}
  live.forEach(m=>m.userData.seen=false);
@@ -381,7 +395,7 @@ function draw(now){
  cops.forEach(p=>{p.a=Math.atan2(me.y-p.y,me.x-p.x);
   if(p.foot){const m=show(p,'officer',()=>{const g=person('#1b2a6b',{look:.9,hair:'#111111',tall:1.05});return g});aim(m,'Pistol',true);show(p.car,'copcar',copCar)}
   else show(p,'cop',copCar);});
- copLight.color=now%400<200?'#ff3333':'#3366ff';
+ copLight.color.set(now%400<200?'#ff3333':'#3366ff');
  peds.filter(p=>dist(p,me)<480).forEach(p=>{p.a=p.v?Math.sign(p.d)*Math.PI/2:(p.d>0?0:Math.PI);show(p,'ped',()=>person(p.col,p))});
  bullets.forEach(b=>show(b,'b',()=>{const g=new THREE.Group();add(g,'#ffe14d',8,3,3,0,0,0);return g},16));
  shops.forEach(o=>o.m.material=mat(o.wait>0?'#888888':'#7a1fa2'));
@@ -396,7 +410,7 @@ function draw(now){
  sign.material=mat(room?room.c:'#b3261e');
  clerk.userData.limbs[2].rotation.z=clerk.userData.limbs[3].rotation.z=robbing||(room&&gun&&room.wait>0)?2.9:0;
  if(room){cam.position.set(-2000,210,390);cam.lookAt(-2000,0,110)}
- arrow.visible=!room;for(const n in rooms)rooms[n].visible=!!room&&room.n===n;stream(centre());built.forEach(g=>g.visible=dist(g.userData,centre())<1300);
+ arrow.visible=!room;clerk.visible=!room||room.n!=='YOUR HOME';for(const n in rooms)rooms[n].visible=!!room&&room.n===n;stream(centre());built.forEach(g=>g.visible=dist(g.userData,centre())<1300);
  const day=1,sky=scene.background.set('#1b2247').lerp(noon,day);scene.fog.color.copy(sky);
  hemi.intensity=room?.85:.35+.55*day;sun.intensity=.1+.6*day;lamp.color.set(day<.45?'#fff2a8':'#777777');
  effects(now,dt);live.forEach((m,o)=>{if(!m.userData.seen){scene.remove(m);live.delete(o)}});cam.updateMatrixWorld();gl.render(scene,cam);
@@ -410,7 +424,6 @@ function draw(now){
  document.getElementById('msg').textContent=say;
  const wanted=(heat?'WANTED ':'')+'<b>'+'★'.repeat(heat)+'☆'.repeat(5-heat)+'</b><br>'+hero+' ♥ '+partner()+' · Health '+Math.ceil(hp)+'<br>'+(room?'Indoors':names[kind(me.x/B|0,me.y/B|0)]||'');
  const el=document.getElementById('w');if(el.dataset.t!==wanted){el.dataset.t=wanted;el.innerHTML=wanted}
- requestAnimationFrame(draw)
 }
 requestAnimationFrame(draw);
 </script></body></html>
