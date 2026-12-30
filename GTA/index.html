@@ -1,1 +1,21 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { GamePage } from "@/game/GamePage";
 
+const TITLE = "Neon Coast: open-world city game";
+const DESCRIPTION = "Drive, run and take on jobs in an open 3D beach city. Free to play in your browser.";
+
+// The game needs WebGL and browser storage, so it never renders on the server.
+export const Route = createFileRoute("/")({
+  ssr: false,
+  head: () => ({
+    meta: [
+      { title: TITLE },
+      { name: "description", content: DESCRIPTION },
+      { property: "og:title", content: TITLE },
+      { property: "og:description", content: DESCRIPTION },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: GamePage,
+});
